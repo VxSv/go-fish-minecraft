@@ -688,13 +688,10 @@
       gameSessionId++;
       clearAllTimers();
       state.hintRunning = false;
-      if ('speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch (e) {}
-      }
     }
 
     /* =========================================================================
-       4. AUDIO ENGINE (Web Audio API Chimes + SpeechSynthesis)
+       4. AUDIO ENGINE (Web Audio API Chimes)
        ========================================================================= */
     let audioCtx = null;
 
@@ -786,17 +783,6 @@
       } catch (e) {}
     }
 
-    function speak(text) {
-      if (!state.soundEnabled || !('speechSynthesis' in window)) return;
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.rate = 0.96;
-        utter.pitch = 1.1;
-        window.speechSynthesis.speak(utter);
-      } catch (e) {}
-    }
-
     function toggleSound() {
       state.soundEnabled = !state.soundEnabled;
       document.querySelectorAll('.sound-icon-sync').forEach((el) => {
@@ -807,9 +793,7 @@
       document.querySelectorAll('.sound-status-sync').forEach((el) => {
         el.textContent = state.soundEnabled ? 'ON' : 'OFF';
       });
-      if (!state.soundEnabled && 'speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch (e) {}
-      } else {
+      if (state.soundEnabled) {
         playSound('pop');
       }
     }
@@ -1073,7 +1057,6 @@
       }
 
       modal.classList.remove('hidden');
-      speak(`You have ${val}. How many more to make ${state.goal}?`);
     }
 
     function closeMathModal() {
@@ -1109,7 +1092,6 @@
             slot.classList.add('hint-highlighted');
             num.classList.remove('opacity-0');
             playSound('pop');
-            speak(String(i));
           }
           if (i === needed) {
             state.hintRunning = false;
@@ -1130,7 +1112,6 @@
         feedback.textContent = msg;
         feedback.classList.remove('hidden');
         setOllieSpeech('Almost! Try counting the empty spaces!', 'thinking');
-        speak(`Almost! ${picked} plus ${guess} makes ${sum}. Try counting the empty spaces!`);
         return;
       }
 
@@ -1170,7 +1151,6 @@
       state.phase = 'GO_FISH';
       const msg = `I don't have a ${guess}—Go Fish! Tap the pond to draw a card!`;
       setOllieSpeech(msg, 'happy');
-      speak(`Yes! ${picked} plus ${guess} makes ${state.goal}! I don't have a ${guess}, so Go Fish! Tap the pond!`);
       renderAll();
     }
 
@@ -1205,7 +1185,6 @@
 
         const msg = `Splash! You caught a ${drawnCard.value}! Let's add it to your hand and try again!`;
         setOllieSpeech(msg, 'surprised');
-        speak(`Splash! You caught a ${drawnCard.value}! Let's put it in your hand.`);
         renderAll();
       }
     }
@@ -1238,7 +1217,6 @@
 
       playSound('chime');
       launchConfetti();
-      speak(celebrationSpeech);
 
       scheduleTimer(() => {
         overlay.classList.add('hidden');
@@ -1291,7 +1269,6 @@
       document.getElementById('victory-modal').classList.remove('hidden');
       playSound('fanfare');
       launchConfetti();
-      speak(`Hooray! You found all ${state.pairsFound.length} matches for ${state.goal}! Ollie the Squid is so proud of you!`);
     }
 
     /* =========================================================================
