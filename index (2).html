@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Go Fish! — Make 10–20 Math Game</title>
+  <!-- Tailwind CSS for responsive layout and clean styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Kid-friendly rounded bubble fonts: Fredoka & Baloo 2 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Fredoka', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      /* Deep-ocean CSS gradient fallback behind the video */
+      background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 38%, #0369a1 72%, #0c4a6e 100%);
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+
+    /* Full-screen looping background video */
+    #bg-video {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Subtle translucent deep-ocean scrim overlay for crisp 1st-grade readability */
+    #bg-scrim {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 28, 56, 0.38);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Glossy Pure-CSS Bubble Lettering Title */
+    @keyframes titleBounce {
+      0%, 100% { transform: translateY(0px) rotate(-1.5deg) scale(1); }
+      50% { transform: translateY(-7px) rotate(1.2deg) scale(1.02); }
+    }
+    .bubble-title-anim {
+      animation: titleBounce 3.2s ease-in-out infinite;
+    }
+    .bubble-title-text {
+      font-family: 'Baloo 2', 'Fredoka', sans-serif;
+      font-weight: 800;
+      color: #fde047;
+      -webkit-text-stroke: 4px #0c4a6e;
+      paint-order: stroke fill;
+      text-shadow:
+        0 4px 0 #0c4a6e,
+        0 8px 0 #075985,
+        0 14px 24px rgba(6, 28, 56, 0.65);
+    }
+
+    /* Crisp pixelated Minecraft Squid styling & gentle bobbing float */
+    .ollie-img {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      background-color: #ffffff;
+    }
+
+    .ollie-bubble {
+      background-color: #ffffff;
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+
+    @keyframes ollieFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    .ollie-float {
+      animation: ollieFloat 2.8s ease-in-out infinite;
+    }
+
+    @keyframes ollieCelebrate {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      25% { transform: scale(1.1) rotate(-7deg); }
+      75% { transform: scale(1.1) rotate(7deg); }
+    }
+    .ollie-celebrate-anim {
+      animation: ollieCelebrate 0.7s ease-in-out infinite;
+    }
+
+    @keyframes ollieTilt {
+      0%, 100% { transform: rotate(-5deg); }
+      50% { transform: rotate(5deg); }
+    }
+    .ollie-tilt-anim {
+      animation: ollieTilt 2s ease-in-out infinite;
+    }
+
+    /* Card interactive animations */
+    .game-card {
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+    }
+    .game-card.playable:hover {
+      transform: translateY(-10px) scale(1.04);
+      box-shadow: 0 14px 25px -5px rgba(0, 0, 0, 0.35);
+    }
+    .game-card.playable:active {
+      transform: translateY(-4px) scale(0.98);
+    }
+
+    /* Glowing Go Fish Pond pulse when player needs to draw */
+    @keyframes pondPulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.9), 0 12px 25px rgba(0, 0, 0, 0.3);
+      }
+      50% {
+        transform: scale(1.06);
+        box-shadow: 0 0 0 18px rgba(250, 204, 21, 0), 0 16px 32px rgba(0, 0, 0, 0.35);
+      }
+    }
+    .pond-active {
+      animation: pondPulse 1.4s infinite;
+      cursor: pointer;
+    }
+
+    /* Hint empty box pop */
+    @keyframes hintPop {
+      0% { transform: scale(1); background-color: #fef08a; border-color: #eab308; }
+      50% { transform: scale(1.22); background-color: #fde047; border-color: #ca8a04; }
+      100% { transform: scale(1.05); background-color: #fef08a; border-color: #eab308; }
+    }
+    .hint-highlighted {
+      animation: hintPop 0.34s ease-out forwards;
+    }
+
+    /* Modal pop-in */
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      70% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop-in {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Confetti particles */
+    .confetti-piece {
+      position: fixed;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      z-index: 100;
+      pointer-events: none;
+      animation: confettiFall 1.6s ease-out forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(0.6); opacity: 0; }
+    }
+
+    /* Chunky 3D button press */
+    .btn-chunky {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+    }
+    .btn-chunky:active {
+      transform: translateY(3px);
+    }
+
+    /* Subtle horizontal scrollbar for hand on small screens */
+    .hand-scroll::-webkit-scrollbar { height: 6px; }
+    .hand-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="text-slate-800 flex flex-col justify-between relative">
+
+  <!-- Automatic Full-Screen Looping Background Video -->
+  <video id="bg-video" autoplay loop muted playsinline>
+    <source src="./My Video.mp4" type="video/mp4" />
+    <source src="./underwater-bg.mp4" type="video/mp4" />
+  </video>
+  <!-- Subtle Deep-Ocean Scrim Overlay for High-Contrast Readability -->
+  <div id="bg-scrim"></div>
+
+  <!-- =======================================================================
+       SCREEN 1: START SCREEN (HOME)
+       ======================================================================= -->
+  <section id="start-screen" class="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-6 text-center">
+    <div class="max-w-xl w-full flex flex-col items-center">
+
+      <!-- Pure-CSS Glossy Bubble Lettering Title -->
+      <div class="bubble-title-anim flex items-center justify-center mb-2">
+        <h1 id="start-title" class="bubble-title-text text-6xl sm:text-8xl tracking-wide leading-none select-none">
+          Go Fish!
+        </h1>
+      </div>
+
+      <!-- Subtitle Pill -->
+      <div id="start-subtitle" class="bg-sky-950/60 backdrop-blur-md border-2 border-white/50 text-white font-bold text-sm sm:text-base px-5 py-1.5 rounded-full shadow-md mb-5">
+        A 1st-Grade Math Game with Ollie the Squid!
+      </div>
+
+      <!-- Ollie the Squid Floating Centerpiece -->
+      <div id="start-ollie-wrap" class="ollie-bubble ollie-float relative w-36 h-36 sm:w-40 sm:h-40 bg-white rounded-full border-4 border-white ring-2 ring-sky-200/80 shadow-2xl flex items-center justify-center mb-6 p-2.5 overflow-hidden">
+        <img
+          id="start-ollie-img"
+          class="ollie-img ollie-tilt-anim w-full h-full object-contain bg-white"
+          src="./minecraft-squid-408409257.gif"
+          alt="Ollie the Squid"
+          data-ollie-idx="0"
+          onerror="handleOllieFallback(this)"
+        />
+      </div>
+
+      <!-- Kid-Friendly Start Screen Buttons -->
+      <div class="flex flex-col gap-3.5 w-full max-w-xs sm:max-w-sm">
+        <!-- 1. Start Game Button -->
+        <button onclick="openGoalModal()" class="btn-chunky w-full bg-gradient-to-b from-emerald-400 to-emerald-500 hover:brightness-105 text-white font-bold text-2xl sm:text-3xl py-4 px-6 rounded-3xl border-4 border-white/85 border-b-[7px] border-b-emerald-700 shadow-xl flex items-center justify-center gap-3">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F0CF.svg" alt="" class="w-9 h-9 sm:w-10 sm:h-10 drop-shadow-sm" onerror="this.style.display='none'" />
+          <span id="start-play-btn-text">Start Game</span>
+        </button>
+
+        <!-- 2 & 3. Sound Toggle + How to Play -->
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="toggleSound()" class="btn-chunky bg-gradient-to-b from-amber-300 to-amber-400 hover:brightness-105 text-amber-950 font-bold text-base sm:text-lg py-3.5 px-3 rounded-3xl border-4 border-white/85 border-b-[6px] border-b-amber-600 shadow-lg flex items-center justify-center gap-1.5">
+            <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F50A.svg" alt="Sound" class="sound-icon-sync w-7 h-7" onerror="this.style.display='none'" />
+            <span><span id="start-sound-label">Sound:</span> <span class="sound-status-sync">ON</span></span>
+          </button>
+
+          <button onclick="openHowToPlayModal()" class="btn-chunky bg-gradient-to-b from-purple-400 to-purple-500 hover:brightness-105 text-white font-bold text-base sm:text-lg py-3.5 px-3 rounded-3xl border-4 border-white/85 border-b-[6px] border-b-purple-700 shadow-lg flex items-center justify-center gap-1.5">
+            <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F4D6.svg" alt="How to Play" class="w-7 h-7" onerror="this.style.display='none'" />
+            <span id="start-howto-btn-text">How to Play</span>
+          </button>
+        </div>
+
+        <!-- 4. Language Toggle Button (English / Español) -->
+        <button onclick="toggleLanguage()" class="btn-chunky w-full bg-gradient-to-b from-sky-400 to-sky-500 hover:brightness-105 text-white font-bold text-base sm:text-lg py-3 px-4 rounded-3xl border-4 border-white/85 border-b-[6px] border-b-sky-700 shadow-lg flex items-center justify-center gap-2" title="Switch Language / Cambiar idioma">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F310.svg" alt="Language" class="w-7 h-7" onerror="this.style.display='none'" />
+          <span class="lang-start-sync">Language: English</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       SCREEN 2: GAMEPLAY SCREEN (MAIN SCREEN)
+       ======================================================================= -->
+  <div id="game-screen" class="hidden relative z-10 flex-1 flex flex-col justify-between min-h-[100dvh]">
+
+    <!-- Top Header Bar: 3-Column CSS Grid with Side Controls Vertically Centered on Y-Axis -->
+    <header class="w-full px-3 sm:px-6 py-2.5 sm:py-3 bg-sky-950/60 backdrop-blur-md border-b border-white/25 text-white">
+      <div class="max-w-5xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+
+        <!-- Left Column: Home & Sound Buttons (Large, Easy to Tap) -->
+        <div class="flex items-center justify-start gap-2 sm:gap-2.5 flex-wrap">
+          <button id="btn-home" onclick="goHome()" class="btn-chunky flex items-center gap-1.5 sm:gap-2 bg-white/20 hover:bg-white/30 border-2 border-white/55 border-b-4 rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3 text-sm sm:text-lg font-bold shadow-md" title="Return to Start Screen">
+            <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F3E0.svg" alt="Home" class="w-7 h-7 sm:w-8 sm:h-8" onerror="this.style.display='none'" />
+            <span id="nav-home-text" class="hidden sm:inline">Home</span>
+          </button>
+          <button id="btn-sound-top" onclick="toggleSound()" class="btn-chunky flex items-center gap-1.5 sm:gap-2 bg-white/20 hover:bg-white/30 border-2 border-white/55 border-b-4 rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3 text-sm sm:text-lg font-bold shadow-md" title="Toggle Sound">
+            <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F50A.svg" alt="Sound" class="sound-icon-sync w-7 h-7 sm:w-8 sm:h-8" onerror="this.style.display='none'" />
+            <span class="sound-status-sync hidden md:inline">ON</span>
+          </button>
+        </div>
+
+        <!-- Center Column: Oversized Golden Goal Medallion + 5-Star Match Tracker -->
+        <div class="flex flex-col items-center justify-center gap-2">
+          <div class="bg-gradient-to-b from-amber-300 via-yellow-300 to-amber-400 text-sky-950 rounded-full px-6 sm:px-9 py-2 sm:py-2.5 border-4 border-white shadow-[0_8px_22px_rgba(0,0,0,0.35)] flex items-center gap-2 sm:gap-3">
+            <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F3AF.svg" alt="Goal" class="w-9 h-9 sm:w-12 sm:h-12 drop-shadow-sm" onerror="this.style.display='none'" />
+            <div class="flex items-baseline gap-1.5 sm:gap-2">
+              <span id="goal-label-text" class="text-sm sm:text-lg font-extrabold uppercase tracking-wider text-amber-950/90">GOAL</span>
+              <span id="goal-badge-num" class="text-4xl sm:text-5xl font-extrabold text-sky-950 leading-none drop-shadow-sm">10</span>
+            </div>
+          </div>
+
+          <div class="inline-flex items-center gap-2 sm:gap-3 bg-emerald-600/95 border-2 border-emerald-200 rounded-full px-4 py-1 shadow-md">
+            <div id="match-stars-row" class="flex items-center gap-1 leading-none">
+              <!-- 5 OpenMoji stars rendered dynamically -->
+            </div>
+            <span class="text-xs sm:text-sm font-bold tracking-wide text-white">
+              <span id="matches-label-text">Matches:</span> <span id="pairs-count" class="text-yellow-200 text-sm sm:text-base">0</span> / <span id="total-pairs-count">5</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Right Column: Language Toggle & New Game Buttons -->
+        <div class="flex items-center justify-end gap-2 sm:gap-2.5 flex-wrap">
+          <button onclick="toggleLanguage()" class="btn-chunky flex items-center gap-1.5 sm:gap-2 bg-white/20 hover:bg-white/30 border-2 border-white/55 border-b-4 rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3 text-sm sm:text-lg font-bold shadow-md" title="Switch Language / Cambiar idioma">
+            <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F310.svg" alt="Language" class="w-7 h-7 sm:w-8 sm:h-8" onerror="this.style.display='none'" />
+            <span class="lang-label-short sm:hidden">EN</span>
+            <span class="lang-label-full hidden sm:inline">English</span>
+          </button>
+          <button id="btn-new-game" onclick="startNewGame()" class="btn-chunky flex items-center gap-1.5 sm:gap-2 bg-amber-400 hover:bg-amber-300 text-amber-950 border-2 border-amber-200 border-b-4 border-b-amber-600 rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3 text-sm sm:text-lg font-bold shadow-md" title="Start a New Game">
+            <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F504.svg" alt="New Game" class="w-7 h-7 sm:w-8 sm:h-8" onerror="this.style.display='none'" />
+            <span id="nav-newgame-text" class="hidden sm:inline">New Game</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Single-Screen Game Table -->
+    <main class="flex-1 flex flex-col justify-between max-w-5xl w-full mx-auto px-3 sm:px-6 py-2 sm:py-3 gap-3">
+
+      <!-- MIDDLE STAGE: Ollie the Squid (Helper Only) + Go Fish Pond -->
+      <section class="flex-1 flex flex-col items-center justify-center gap-4 py-1">
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-7 w-full max-w-4xl">
+
+          <!-- Ollie the Squid Panel (Helper Hand + Speech Bubble) -->
+          <div class="flex flex-col gap-3 bg-sky-950/50 backdrop-blur-md rounded-3xl p-3.5 sm:p-4 border-2 border-white/35 shadow-xl flex-1 w-full">
+            <div class="flex items-center gap-3.5">
+              <div id="game-ollie-wrap" class="ollie-bubble ollie-float relative shrink-0 w-32 h-32 sm:w-36 sm:h-36 bg-white rounded-full border-4 border-white ring-2 ring-sky-200/80 shadow-xl flex items-center justify-center p-2 overflow-hidden">
+                <img
+                  id="game-ollie-img"
+                  class="ollie-img w-full h-full object-contain bg-white"
+                  src="./minecraft-squid-408409257.gif"
+                  alt="Ollie the Squid"
+                  data-ollie-idx="0"
+                  onerror="handleOllieFallback(this)"
+                />
+              </div>
+              <div class="relative bg-white rounded-2xl px-4 py-3 shadow-md border-2 border-sky-200 flex-1">
+                <div id="ollie-role-label" class="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-0.5">
+                  Ollie the Squid (Helper)
+                </div>
+                <p id="ollie-speech" class="text-base sm:text-lg font-bold text-slate-800 leading-snug">
+                  Hi friend! Tap a card in your hand to make 10!
+                </p>
+              </div>
+            </div>
+
+            <!-- Ollie's Face-Down Helper Hand -->
+            <div class="flex items-center justify-between gap-2 bg-sky-950/55 rounded-2xl px-3.5 py-2 border border-white/25">
+              <span class="bg-indigo-500 text-white text-xs sm:text-sm font-bold px-3 py-1 rounded-full border border-indigo-200 shadow-sm whitespace-nowrap">
+                <span id="ollie-cards-label">Ollie's Cards:</span> <span id="ollie-cards-count" class="text-yellow-200">6</span>
+              </span>
+              <div id="ollie-hand-visual" class="flex items-center -space-x-2 sm:-space-x-1.5 pr-1">
+                <!-- Fanned face-down mini cards rendered here -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Go Fish Pond Deck -->
+          <button id="fish-pond" onclick="handlePondClick()" class="relative group shrink-0 flex flex-col items-center justify-center w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700 border-4 border-white/90 shadow-2xl transition-transform focus:outline-none">
+            <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F0CF.svg" alt="Go Fish Pond" class="w-14 h-14 sm:w-16 sm:h-16 mb-0.5 drop-shadow-md group-hover:scale-110 transition-transform" onerror="this.style.display='none'" />
+            <div id="pond-title-text" class="text-white font-bold text-base sm:text-lg drop-shadow">Go Fish Pond</div>
+            <div id="pond-count" class="mt-0.5 bg-sky-950/80 text-cyan-100 text-xs sm:text-sm font-bold px-3 py-0.5 rounded-full border border-white/30">
+              9 cards left
+            </div>
+            <div id="pond-tap-hint" class="hidden absolute -bottom-3.5 bg-yellow-300 text-yellow-950 font-extrabold text-xs sm:text-sm px-3.5 py-1 rounded-full border-2 border-white shadow-md whitespace-nowrap">
+              Tap to Go Fish!
+            </div>
+          </button>
+
+        </div>
+      </section>
+
+      <!-- BOTTOM STAGE: Player's Hand -->
+      <section class="bg-sky-950/50 backdrop-blur-md rounded-3xl p-3 sm:p-4 border-2 border-white/35 shadow-xl">
+        <div class="flex items-center justify-between mb-2 px-1 gap-2 flex-wrap">
+          <div class="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+            <span id="your-hand-title" class="text-white font-bold text-lg sm:text-2xl drop-shadow">Your Hand</span>
+            <span id="hand-prompt-badge" class="bg-amber-300 text-amber-950 font-extrabold text-base sm:text-xl px-4 sm:px-5 py-1.5 rounded-full border-2 border-white shadow-md">
+              Tap a card to Make 10!
+            </span>
+          </div>
+          <div id="hand-count-label" class="text-sky-100 font-bold text-sm sm:text-base whitespace-nowrap">
+            5 cards
+          </div>
+        </div>
+
+        <!-- Player Cards Row -->
+        <div id="player-hand" class="hand-scroll flex items-center justify-start sm:justify-center gap-2.5 sm:gap-3.5 overflow-x-auto pb-2 pt-2 px-1 min-h-[168px] sm:min-h-[192px]">
+          <!-- Player cards rendered here -->
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 1: GOAL NUMBER PICKER (10 through 20)
+       ======================================================================= -->
+  <div id="goal-modal" class="hidden fixed inset-0 z-50 bg-sky-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl border-4 border-sky-300 shadow-2xl max-w-lg w-full p-5 sm:p-6 text-center animate-pop-in">
+      <div class="flex items-center justify-center gap-2 mb-1">
+        <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F3AF.svg" alt="" class="w-9 h-9" onerror="this.style.display='none'" />
+        <h2 id="goal-modal-title" class="text-2xl sm:text-3xl font-bold text-sky-900">Choose Your Goal!</h2>
+      </div>
+      <p id="goal-modal-subtitle" class="text-sm sm:text-base text-slate-600 font-semibold mb-4">
+        Pick the number you want to make with your cards:
+      </p>
+
+      <!-- 10 through 20 Big Tappable Tiles -->
+      <div id="goal-tiles-grid" class="grid grid-cols-4 sm:grid-cols-6 gap-2.5 mb-5">
+        <!-- Tiles 10-20 generated by JS -->
+      </div>
+
+      <!-- Back & Play Buttons -->
+      <div class="flex items-center gap-3">
+        <button id="goal-back-btn" onclick="closeGoalModal()" class="btn-chunky flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-lg py-3 rounded-2xl border-b-4 border-slate-400">
+          Back
+        </button>
+        <button onclick="confirmGoalAndPlay()" class="btn-chunky flex-[2] bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xl sm:text-2xl py-3 rounded-2xl border-b-4 border-emerald-700 shadow-lg flex items-center justify-center gap-2">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F0CF.svg" alt="" class="w-7 h-7" onerror="this.style.display='none'" />
+          <span id="goal-play-btn-text">Play!</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 2: HOW TO PLAY POP-UP (5 Bullet Points + OpenMoji CC BY-SA 4.0)
+       ======================================================================= -->
+  <div id="howto-modal" class="hidden fixed inset-0 z-50 bg-sky-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl border-4 border-purple-300 shadow-2xl max-w-md w-full p-5 sm:p-6 animate-pop-in">
+      <div class="text-center mb-4">
+        <div class="flex items-center justify-center gap-2 mb-1">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F4D6.svg" alt="How to Play" class="w-11 h-11" onerror="this.style.display='none'" />
+          <h2 id="howto-title" class="text-2xl sm:text-3xl font-bold text-purple-900">How to Play</h2>
+        </div>
+      </div>
+
+      <ul class="space-y-2.5 text-left text-slate-700 font-semibold text-base sm:text-lg mb-4">
+        <li class="flex items-center gap-3 bg-sky-50 p-2.5 rounded-2xl border border-sky-200">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F3AF.svg" alt="" class="w-8 h-8 shrink-0" onerror="this.style.display='none'" />
+          <span id="howto-step-1">Pick a <strong>Goal Number</strong> from 10 to 20.</span>
+        </li>
+        <li class="flex items-center gap-3 bg-amber-50 p-2.5 rounded-2xl border border-amber-200">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F0CF.svg" alt="" class="w-8 h-8 shrink-0" onerror="this.style.display='none'" />
+          <span id="howto-step-2">Tap a card and find <strong>how many more</strong> make your Goal!</span>
+        </li>
+        <li class="flex items-center gap-3 bg-indigo-50 p-2.5 rounded-2xl border border-indigo-200">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F4A1.svg" alt="" class="w-8 h-8 shrink-0" onerror="this.style.display='none'" />
+          <span id="howto-step-3"><strong>Ask Ollie!</strong> If Ollie has that card, he hands it right over!</span>
+        </li>
+        <li class="flex items-center gap-3 bg-emerald-50 p-2.5 rounded-2xl border border-emerald-200">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F504.svg" alt="" class="w-8 h-8 shrink-0" onerror="this.style.display='none'" />
+          <span id="howto-step-4">If Ollie doesn't have it, tap the <strong>Go Fish Pond</strong> to draw a card.</span>
+        </li>
+        <li class="flex items-center gap-3 bg-pink-50 p-2.5 rounded-2xl border border-pink-200">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F3C6.svg" alt="" class="w-8 h-8 shrink-0" onerror="this.style.display='none'" />
+          <span id="howto-step-5">Make <strong>5 matches</strong> to light up all 5 stars and win!</span>
+        </li>
+      </ul>
+
+      <p id="howto-credit" class="text-xs text-slate-500 text-center mb-3">
+        UI icons designed by <a href="https://openmoji.org" target="_blank" rel="noopener noreferrer" class="underline font-bold text-sky-700">OpenMoji</a> — the open-source emoji and icon project. License: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-sky-700">CC BY-SA 4.0</a>.
+      </p>
+
+      <button id="howto-gotit-btn" onclick="closeHowToPlayModal()" class="btn-chunky w-full bg-purple-500 hover:bg-purple-400 text-white font-bold text-xl py-3.5 rounded-2xl border-b-4 border-purple-700 shadow-lg">
+        Got It!
+      </button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 3: INTERACTIVE "MAKE [GOAL]" QUESTION MODAL
+       ======================================================================= -->
+  <div id="math-modal" class="hidden fixed inset-0 z-40 bg-sky-950/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl border-4 border-sky-300 shadow-2xl max-w-xl w-full p-4 sm:p-5 animate-pop-in relative my-auto">
+      <button onclick="closeMathModal()" class="absolute top-3 right-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-full w-9 h-9 flex items-center justify-center text-lg" title="Pick a different card">
+        ✕
+      </button>
+
+      <div class="text-center mb-3 pr-8 pl-8">
+        <h2 id="math-modal-title" class="text-lg sm:text-2xl font-bold text-sky-900 leading-snug">
+          You have 3. How many more to make 10?
+        </h2>
+      </div>
+
+      <!-- Always-Visible Dynamic Ten-Frame(s) -->
+      <div class="bg-sky-50 rounded-2xl p-3 border-2 border-sky-200 mb-3 flex flex-col items-center">
+        <div id="modal-ten-frame-container" class="flex flex-col gap-2.5 w-full max-w-[330px]">
+          <!-- 1 or 2 frames rendered here -->
+        </div>
+
+        <!-- Count Empty Spaces Hint Button -->
+        <button id="btn-hint" onclick="runEmptySpacesHint()" class="btn-chunky mt-3 bg-amber-300 hover:bg-amber-200 text-amber-950 font-bold text-sm sm:text-base px-4 py-2 rounded-full border-b-4 border-amber-500 shadow flex items-center gap-2">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F4A1.svg" alt="" class="w-6 h-6" onerror="this.style.display='none'" />
+          <span id="hint-btn-text">Count Empty Spaces</span>
+        </button>
+      </div>
+
+      <!-- Encouraging Ollie Feedback Banner -->
+      <div id="math-feedback" class="hidden mb-3 rounded-2xl px-4 py-2 text-center font-bold text-sm sm:text-base bg-amber-100 text-amber-900 border-2 border-amber-300"></div>
+
+      <!-- Chunky Number Buttons (1 through Goal - 1) -->
+      <div id="math-number-pad" class="grid gap-1.5 sm:gap-2">
+        <!-- Buttons generated dynamically by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 4: MATCH CELEBRATION OVERLAY (Two-Color Combined Ten-Frame)
+       ======================================================================= -->
+  <div id="celebration-overlay" class="hidden fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4">
+    <div class="bg-gradient-to-br from-amber-200 via-yellow-100 to-amber-200 border-4 border-white rounded-3xl shadow-2xl px-6 py-5 text-center animate-pop-in max-w-md w-full">
+      <div id="celebration-subtitle" class="text-sm sm:text-base font-bold uppercase tracking-wider text-amber-800 mb-1">
+        You Made 10!
+      </div>
+      <div id="celebration-equation" class="text-4xl sm:text-5xl font-bold text-sky-900 drop-shadow-sm mb-3">
+        3 + 7 = 10!
+      </div>
+      <div class="bg-white/95 rounded-2xl p-3 border-2 border-amber-300 inline-block w-full max-w-[290px] shadow-inner">
+        <div id="celebration-ten-frame-container" class="flex flex-col gap-2 w-full">
+          <!-- Combined two-color frame(s) rendered here -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 5: VICTORY CELEBRATION SCREEN
+       ======================================================================= -->
+  <div id="victory-modal" class="hidden fixed inset-0 z-50 bg-sky-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border-4 border-amber-300 shadow-2xl max-w-lg w-full p-5 sm:p-6 text-center animate-pop-in">
+      <div class="flex items-center justify-center gap-3 mb-2">
+        <div id="victory-ollie-wrap" class="ollie-bubble ollie-float relative w-20 h-20 bg-white rounded-full border-4 border-white ring-2 ring-sky-200 shadow-lg flex items-center justify-center p-1.5 overflow-hidden">
+          <img
+            id="victory-ollie-img"
+            class="ollie-img ollie-celebrate-anim w-full h-full object-contain bg-white"
+            src="./minecraft-squid-408409257.gif"
+            alt="Ollie the Squid"
+            data-ollie-idx="0"
+            onerror="handleOllieFallback(this)"
+          />
+        </div>
+        <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F3C6.svg" alt="Trophy" class="w-16 h-16 drop-shadow" onerror="this.style.display='none'" />
+      </div>
+      <h2 id="victory-title" class="text-2xl sm:text-3xl font-bold text-sky-900 mb-1">You Found All 5 Matches!</h2>
+      <p id="victory-subtitle" class="text-base text-slate-600 font-semibold mb-4">
+        Ollie the Squid is so proud of your awesome Make 10 math skills!
+      </p>
+
+      <!-- Visual Display of All 5 Pairs Found -->
+      <div id="victory-pairs-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-5 max-h-44 overflow-y-auto">
+        <!-- Pairs rendered here -->
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button onclick="startNewGame()" class="btn-chunky flex-1 bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-lg sm:text-xl py-3.5 rounded-2xl border-b-4 border-emerald-700 shadow-lg flex items-center justify-center gap-2">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F504.svg" alt="" class="w-6 h-6" onerror="this.style.display='none'" />
+          <span id="victory-playagain-text">Play Again</span>
+        </button>
+        <button onclick="openGoalFromVictory()" class="btn-chunky flex-1 bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold text-lg sm:text-xl py-3.5 rounded-2xl border-b-4 border-amber-600 shadow-lg flex items-center justify-center gap-2">
+          <img src="https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg/1F3AF.svg" alt="" class="w-6 h-6" onerror="this.style.display='none'" />
+          <span id="victory-changegoal-text">Change Goal</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. BILINGUAL DICTIONARY (ENGLISH & SPANISH)
+       ========================================================================= */
+    const TRANSLATIONS = {
+      en: {
+        docTitle: 'Go Fish! — Make 10–20 Math Game',
+        gameTitle: 'Go Fish!',
+        startSubtitle: 'A 1st-Grade Math Game with Ollie the Squid!',
+        startPlay: 'Start Game',
+        startSoundLabel: 'Sound:',
+        soundOn: 'ON',
+        soundOff: 'OFF',
+        startHowTo: 'How to Play',
+        langStartLabel: 'Language: English',
+        langShort: 'EN',
+        langFull: 'English',
+        missingOllie: 'Place minecraft-squid-408409257.gif in this folder',
+        home: 'Home',
+        homeTitle: 'Return to Start Screen',
+        soundTitle: 'Toggle Sound',
+        newGame: 'New Game',
+        newGameTitle: 'Start a New Game',
+        goal: 'GOAL',
+        matchesLabel: 'Matches:',
+        ollieRole: 'Ollie the Squid (Helper)',
+        ollieCardsLabel: "Ollie's Cards:",
+        ollieAllHandedOut: 'All handed out!',
+        pondTitle: 'Go Fish Pond',
+        pondCount: (n) => `${n} ${n === 1 ? 'card' : 'cards'} left`,
+        pondTapHint: 'Tap to Go Fish!',
+        yourHand: 'Your Hand',
+        handCount: (n) => `${n} ${n === 1 ? 'card' : 'cards'}`,
+        promptGoFish: (p) => `Tap the Go Fish Pond for a ${p}!`,
+        promptPickCard: (g) => `Tap a card to Make ${g}!`,
+        promptAwesome: 'Awesome math!',
+        goalModalTitle: 'Choose Your Goal!',
+        goalModalSubtitle: 'Pick the number you want to make with your cards:',
+        back: 'Back',
+        play: 'Play!',
+        howToTitle: 'How to Play',
+        howToStep1: 'Pick a <strong>Goal Number</strong> from 10 to 20.',
+        howToStep2: 'Tap a card and find <strong>how many more</strong> make your Goal!',
+        howToStep3: '<strong>Ask Ollie!</strong> If Ollie has that card, he hands it right over!',
+        howToStep4: "If Ollie doesn't have it, tap the <strong>Go Fish Pond</strong> to draw a card.",
+        howToStep5: 'Make <strong>5 matches</strong> to light up all 5 stars and win!',
+        howToCredit: 'UI icons designed by <a href="https://openmoji.org" target="_blank" rel="noopener noreferrer" class="underline font-bold text-sky-700">OpenMoji</a> — the open-source emoji and icon project. License: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-sky-700">CC BY-SA 4.0</a>.',
+        gotIt: 'Got It!',
+        mathQuestion: (val, goal) => `You have ${val}. How many more to make ${goal}?`,
+        countEmptySpaces: 'Count Empty Spaces',
+        wrongAnswer: (picked, guess, sum) => `Almost! ${picked} + ${guess} makes ${sum}. Try counting the empty spaces!`,
+        youMadeGoal: (goal) => `You Made ${goal}!`,
+        victoryTitle: (count) => `You Found All ${count} Matches!`,
+        victorySubtitle: (goal) => `Ollie the Squid is so proud of your awesome Make ${goal} math skills!`,
+        playAgain: 'Play Again',
+        changeGoal: 'Change Goal',
+        speech: {
+          welcome: ({ goal }) => `Hi friend! Tap a card in your hand to make ${goal}. I'm holding 6 helper cards for you!`,
+          countHint: () => "Let's count the empty spaces together!",
+          almostHint: () => 'Almost! Try counting the empty spaces!',
+          ownHandMatch: ({ picked, guess, goal }) => `Awesome! You already had a ${guess}! ${picked} + ${guess} makes ${goal}!`,
+          ollieHandMatch: ({ picked, guess, goal }) => `Yes! I have a ${guess} right here! Here you go! ${picked} + ${guess} makes ${goal}!`,
+          goFishPrompt: ({ guess }) => `I don't have a ${guess}—Go Fish! Tap the pond to draw a card!`,
+          pondEmpty: ({ goal }) => `The pond is empty! Tap a card in your hand to make ${goal}!`,
+          pondSplashMatch: ({ picked, needed, goal }) => `Splash! You caught a ${needed}! ${picked} + ${needed} makes ${goal}!`,
+          pondSplashMiss: ({ drawn }) => `Splash! You caught a ${drawn}! Let's add it to your hand and try again!`,
+          freshCards: ({ goal }) => `Here are fresh cards! Tap one to make ${goal}!`,
+          nextTurn: ({ goal }) => `Great job! Tap another card in your hand to make ${goal}!`
+        }
+      },
+      es: {
+        docTitle: '¡A Pescar! — Juego de Matemáticas (10–20)',
+        gameTitle: '¡A Pescar!',
+        startSubtitle: '¡Un juego de matemáticas de 1.er grado con Ollie el Calamar!',
+        startPlay: '¡Jugar!',
+        startSoundLabel: 'Sonido:',
+        soundOn: 'SÍ',
+        soundOff: 'NO',
+        startHowTo: 'Cómo jugar',
+        langStartLabel: 'Idioma: Español',
+        langShort: 'ES',
+        langFull: 'Español',
+        missingOllie: 'Coloca minecraft-squid-408409257.gif en esta carpeta',
+        home: 'Inicio',
+        homeTitle: 'Volver a la pantalla de inicio',
+        soundTitle: 'Activar o desactivar sonido',
+        newGame: 'Nuevo juego',
+        newGameTitle: 'Empezar un juego nuevo',
+        goal: 'META',
+        matchesLabel: 'Parejas:',
+        ollieRole: 'Ollie el Calamar (Ayudante)',
+        ollieCardsLabel: 'Cartas de Ollie:',
+        ollieAllHandedOut: '¡Todas entregadas!',
+        pondTitle: 'Estanque de Pesca',
+        pondCount: (n) => (n === 1 ? 'Queda 1 carta' : `Quedan ${n} cartas`),
+        pondTapHint: '¡Toca para pescar!',
+        yourHand: 'Tu mano',
+        handCount: (n) => `${n} ${n === 1 ? 'carta' : 'cartas'}`,
+        promptGoFish: (p) => `¡Toca el estanque para buscar un ${p}!`,
+        promptPickCard: (g) => `¡Toca una carta para llegar a ${g}!`,
+        promptAwesome: '¡Excelentes matemáticas!',
+        goalModalTitle: '¡Elige tu meta!',
+        goalModalSubtitle: 'Elige el número que quieres formar con tus cartas:',
+        back: 'Volver',
+        play: '¡Jugar!',
+        howToTitle: 'Cómo jugar',
+        howToStep1: 'Elige un <strong>número meta</strong> del 10 al 20.',
+        howToStep2: '¡Toca una carta y descubre <strong>cuánto falta</strong> para llegar a tu meta!',
+        howToStep3: '<strong>¡Pregúntale a Ollie!</strong> Si Ollie tiene esa carta, ¡te la da de inmediato!',
+        howToStep4: 'Si Ollie no la tiene, toca el <strong>Estanque de Pesca</strong> para tomar una carta.',
+        howToStep5: '¡Forma <strong>5 parejas</strong> para encender las 5 estrellas y ganar!',
+        howToCredit: 'Íconos diseñados por <a href="https://openmoji.org" target="_blank" rel="noopener noreferrer" class="underline font-bold text-sky-700">OpenMoji</a> — proyecto abierto de emojis e íconos. Licencia: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-sky-700">CC BY-SA 4.0</a>.',
+        gotIt: '¡Entendido!',
+        mathQuestion: (val, goal) => `Tienes ${val}. ¿Cuánto falta para llegar a ${goal}?`,
+        countEmptySpaces: 'Contar espacios vacíos',
+        wrongAnswer: (picked, guess, sum) => `¡Casi! ${picked} + ${guess} son ${sum}. ¡Intenta contar los espacios vacíos!`,
+        youMadeGoal: (goal) => `¡Formaste ${goal}!`,
+        victoryTitle: (count) => `¡Encontraste las ${count} parejas!`,
+        victorySubtitle: (goal) => `¡Ollie el Calamar está muy orgulloso de lo bien que formas el ${goal}!`,
+        playAgain: 'Jugar de nuevo',
+        changeGoal: 'Cambiar meta',
+        speech: {
+          welcome: ({ goal }) => `¡Hola amigo! Toca una carta en tu mano para formar ${goal}. ¡Tengo 6 cartas de ayuda para ti!`,
+          countHint: () => '¡Contemos juntos los espacios vacíos!',
+          almostHint: () => '¡Casi! ¡Intenta contar los espacios vacíos!',
+          ownHandMatch: ({ picked, guess, goal }) => `¡Genial! ¡Ya tenías un ${guess}! ¡${picked} + ${guess} son ${goal}!`,
+          ollieHandMatch: ({ picked, guess, goal }) => `¡Sí! ¡Aquí tengo un ${guess}! ¡Toma! ¡${picked} + ${guess} son ${goal}!`,
+          goFishPrompt: ({ guess }) => `No tengo un ${guess}—¡A pescar! ¡Toca el estanque para tomar una carta!`,
+          pondEmpty: ({ goal }) => `¡El estanque está vacío! ¡Toca una carta en tu mano para formar ${goal}!`,
+          pondSplashMatch: ({ picked, needed, goal }) => `¡Splash! ¡Pescaste un ${needed}! ¡${picked} + ${needed} son ${goal}!`,
+          pondSplashMiss: ({ drawn }) => `¡Splash! ¡Pescaste un ${drawn}! ¡Pongámoslo en tu mano e intentemos de nuevo!`,
+          freshCards: ({ goal }) => `¡Aquí tienes cartas nuevas! ¡Toca una para formar ${goal}!`,
+          nextTurn: ({ goal }) => `¡Buen trabajo! ¡Toca otra carta en tu mano para formar ${goal}!`
+        }
+      }
+    };
+
+    function t() {
+      return TRANSLATIONS[state.lang] || TRANSLATIONS.en;
+    }
+
+    function toggleLanguage() {
+      playSound('pop');
+      state.lang = state.lang === 'en' ? 'es' : 'en';
+      applyLanguage();
+    }
+
+    function applyLanguage() {
+      const tr = t();
+      document.documentElement.lang = state.lang;
+      document.title = tr.docTitle;
+
+      // Start screen
+      document.getElementById('start-title').textContent = tr.gameTitle;
+      document.getElementById('start-subtitle').textContent = tr.startSubtitle;
+      document.getElementById('start-play-btn-text').textContent = tr.startPlay;
+      document.getElementById('start-sound-label').textContent = tr.startSoundLabel;
+      document.getElementById('start-howto-btn-text').textContent = tr.startHowTo;
+
+      document.querySelectorAll('.lang-start-sync').forEach((el) => {
+        el.textContent = tr.langStartLabel;
+      });
+      document.querySelectorAll('.lang-label-short').forEach((el) => {
+        el.textContent = tr.langShort;
+      });
+      document.querySelectorAll('.lang-label-full').forEach((el) => {
+        el.textContent = tr.langFull;
+      });
+      document.querySelectorAll('.sound-status-sync').forEach((el) => {
+        el.textContent = state.soundEnabled ? tr.soundOn : tr.soundOff;
+      });
+      document.querySelectorAll('.ollie-missing-badge').forEach((el) => {
+        el.textContent = tr.missingOllie;
+      });
+
+      // Top navigation & labels
+      document.getElementById('nav-home-text').textContent = tr.home;
+      document.getElementById('btn-home').title = tr.homeTitle;
+      document.getElementById('btn-sound-top').title = tr.soundTitle;
+      document.getElementById('nav-newgame-text').textContent = tr.newGame;
+      document.getElementById('btn-new-game').title = tr.newGameTitle;
+      document.getElementById('goal-label-text').textContent = tr.goal;
+      document.getElementById('matches-label-text').textContent = tr.matchesLabel;
+
+      // Ollie & pond & hand static labels
+      document.getElementById('ollie-role-label').textContent = tr.ollieRole;
+      document.getElementById('ollie-cards-label').textContent = tr.ollieCardsLabel;
+      document.getElementById('pond-title-text').textContent = tr.pondTitle;
+      document.getElementById('pond-tap-hint').textContent = tr.pondTapHint;
+      document.getElementById('your-hand-title').textContent = tr.yourHand;
+
+      // Goal modal
+      document.getElementById('goal-modal-title').textContent = tr.goalModalTitle;
+      document.getElementById('goal-modal-subtitle').textContent = tr.goalModalSubtitle;
+      document.getElementById('goal-back-btn').textContent = tr.back;
+      document.getElementById('goal-play-btn-text').textContent = tr.play;
+
+      // How to play modal
+      document.getElementById('howto-title').textContent = tr.howToTitle;
+      document.getElementById('howto-step-1').innerHTML = tr.howToStep1;
+      document.getElementById('howto-step-2').innerHTML = tr.howToStep2;
+      document.getElementById('howto-step-3').innerHTML = tr.howToStep3;
+      document.getElementById('howto-step-4').innerHTML = tr.howToStep4;
+      document.getElementById('howto-step-5').innerHTML = tr.howToStep5;
+      document.getElementById('howto-credit').innerHTML = tr.howToCredit;
+      document.getElementById('howto-gotit-btn').textContent = tr.gotIt;
+
+      // Math modal & hint button
+      document.getElementById('hint-btn-text').textContent = tr.countEmptySpaces;
+      if (state.selectedCard) {
+        document.getElementById('math-modal-title').textContent =
+          tr.mathQuestion(state.selectedCard.value, state.goal);
+        if (state.lastWrongGuess !== null) {
+          const picked = state.selectedCard.value;
+          const guess = state.lastWrongGuess;
+          document.getElementById('math-feedback').textContent =
+            tr.wrongAnswer(picked, guess, picked + guess);
+        }
+      }
+
+      // Celebration & Victory modals
+      document.getElementById('celebration-subtitle').textContent = tr.youMadeGoal(state.goal);
+      document.getElementById('victory-title').textContent = tr.victoryTitle(state.pairsFound.length);
+      document.getElementById('victory-subtitle').textContent = tr.victorySubtitle(state.goal);
+      document.getElementById('victory-playagain-text').textContent = tr.playAgain;
+      document.getElementById('victory-changegoal-text').textContent = tr.changeGoal;
+
+      // Re-render Ollie speech & gameplay dynamic counters
+      refreshOllieSpeechText();
+      if (state.screen === 'GAME') {
+        renderAll();
+      }
+    }
+
+    /* =========================================================================
+       2. OPENMOJI CDN & CARD COLOR PALETTE (Supports Values 1-19)
+       ========================================================================= */
+    const OPENMOJI_CDN = 'https://cdn.jsdelivr.net/npm/openmoji@15.1.0/color/svg';
+
+    function openmojiUrl(hex) {
+      return `${OPENMOJI_CDN}/${hex}.svg`;
+    }
+
+    function openmojiImg(hex, alt = '', cls = 'w-6 h-6') {
+      return `<img src="${openmojiUrl(hex)}" alt="${alt}" class="${cls} select-none pointer-events-none" onerror="this.style.display='none'" />`;
+    }
+
+    const PALETTE = [
+      { bg: 'bg-rose-50',    border: 'border-rose-300',    text: 'text-rose-600',    dot: '#f43f5e' },
+      { bg: 'bg-orange-50',  border: 'border-orange-300',  text: 'text-orange-600',  dot: '#f97316' },
+      { bg: 'bg-amber-50',   border: 'border-amber-300',   text: 'text-amber-600',   dot: '#f59e0b' },
+      { bg: 'bg-emerald-50', border: 'border-emerald-300', text: 'text-emerald-600', dot: '#10b981' },
+      { bg: 'bg-teal-50',    border: 'border-teal-300',    text: 'text-teal-600',    dot: '#14b8a6' },
+      { bg: 'bg-sky-50',     border: 'border-sky-300',     text: 'text-sky-600',     dot: '#0ea5e9' },
+      { bg: 'bg-indigo-50',  border: 'border-indigo-300',  text: 'text-indigo-600',  dot: '#6366f1' },
+      { bg: 'bg-purple-50',  border: 'border-purple-300',  text: 'text-purple-600',  dot: '#a855f7' },
+      { bg: 'bg-pink-50',    border: 'border-pink-300',    text: 'text-pink-600',    dot: '#ec4899' }
+    ];
+
+    function getCardColor(val) {
+      return PALETTE[(val - 1) % PALETTE.length];
+    }
+
+    /* =========================================================================
+       3. AUTOMATIC MEDIA FALLBACKS (NO UPLOAD BUTTONS, NO BROKEN ICONS)
+       ========================================================================= */
+    const OLLIE_CANDIDATE_PATHS = [
+      './minecraft-squid-408409257.gif',
+      './minecraft-squid-408409257.jpg',
+      './minecraft-squid-408409257.jpeg',
+      './minecraft-squid-408409257.png',
+      './minecraft-squid-408409257.webp',
+      './minecraft-squid.gif',
+      './minecraft-squid.png',
+      './squid.gif',
+      './ollie.gif',
+      './ollie.png'
+    ];
+
+    function handleOllieFallback(imgEl) {
+      if (!imgEl) return;
+      const currentIdx = parseInt(imgEl.dataset.ollieIdx || '0', 10);
+      const nextIdx = currentIdx + 1;
+
+      if (nextIdx < OLLIE_CANDIDATE_PATHS.length) {
+        imgEl.dataset.ollieIdx = String(nextIdx);
+        imgEl.src = OLLIE_CANDIDATE_PATHS[nextIdx];
+        return;
+      }
+
+      // All candidate filenames failed: log attempted paths and show a subtle helper badge
+      imgEl.onerror = null;
+      imgEl.classList.add('hidden');
+      console.warn(
+        `[Go Fish!] Could not load Ollie the Squid (${imgEl.id}). Attempted filenames:`,
+        OLLIE_CANDIDATE_PATHS
+      );
+
+      const wrap = imgEl.parentElement;
+      if (wrap && !wrap.querySelector('.ollie-missing-badge')) {
+        const badge = document.createElement('div');
+        badge.className = 'ollie-missing-badge text-[11px] sm:text-xs font-bold text-sky-950 bg-white/80 backdrop-blur-sm rounded-2xl px-2.5 py-2 text-center leading-tight border border-sky-300 shadow-sm';
+        badge.textContent = t().missingOllie;
+        wrap.appendChild(badge);
+      }
+    }
+
+    // Verify Ollie images on load in case an early error fired before script initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      ['start-ollie-img', 'game-ollie-img', 'victory-ollie-img'].forEach((id) => {
+        const img = document.getElementById(id);
+        if (img && img.complete && img.naturalWidth === 0) {
+          handleOllieFallback(img);
+        }
+      });
+      applyLanguage();
+    });
+
+    function updateOllieMood(mood) {
+      const gameImg = document.getElementById('game-ollie-img');
+      if (!gameImg) return;
+      gameImg.classList.remove('ollie-celebrate-anim', 'ollie-tilt-anim', 'scale-105');
+      if (mood === 'celebrating') {
+        gameImg.classList.add('ollie-celebrate-anim');
+      } else if (mood === 'thinking') {
+        gameImg.classList.add('ollie-tilt-anim');
+      } else if (mood === 'surprised') {
+        gameImg.classList.add('scale-105');
+      }
+    }
+
+    /* =========================================================================
+       4. GAME STATE & SESSION / TIMER MANAGEMENT (Clean, Bug-Free Resets)
+       ========================================================================= */
+    let gameSessionId = 0;
+    let activeTimers = [];
+
+    const state = {
+      lang: 'en',      // 'en' | 'es'
+      screen: 'START', // 'START' | 'GAME'
+      goal: 10,        // 10 through 20
+      selectedGoalDraft: 10,
+      totalPairs: 5,   // Win condition: 5 matches
+      pond: [],
+      playerHand: [],
+      ollieHand: [],   // Ollie's non-playing helper hand (6 cards)
+      pairsFound: [],
+      phase: 'PICK_CARD', // PICK_CARD, SOLVE_GOAL, GO_FISH, CELEBRATING, VICTORY
+      selectedCard: null,
+      targetPartner: null,
+      lastWrongGuess: null,
+      ollieMood: 'happy',
+      ollieSpeechKey: 'welcome',
+      ollieSpeechParams: { goal: 10 },
+      soundEnabled: true,
+      hintRunning: false
+    };
+
+    function scheduleTimer(fn, delay) {
+      const currentSession = gameSessionId;
+      const id = setTimeout(() => {
+        activeTimers = activeTimers.filter((t) => t !== id);
+        if (currentSession !== gameSessionId) return; // Ignore stale callbacks
+        fn();
+      }, delay);
+      activeTimers.push(id);
+      return id;
+    }
+
+    function clearAllTimers() {
+      activeTimers.forEach((id) => clearTimeout(id));
+      activeTimers = [];
+    }
+
+    function cancelPendingWork() {
+      gameSessionId++;
+      clearAllTimers();
+      state.hintRunning = false;
+    }
+
+    /* =========================================================================
+       5. AUDIO ENGINE (Web Audio API Chimes)
+       ========================================================================= */
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        if (type === 'pop') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(420, now);
+          osc.frequency.exponentialRampToValueAtTime(740, now + 0.08);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } else if (type === 'splash') {
+          [320, 480, 640].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+            osc.frequency.exponentialRampToValueAtTime(freq * 1.4, now + idx * 0.06 + 0.1);
+            gain.gain.setValueAtTime(0.16, now + idx * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.06 + 0.12);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.06);
+            osc.stop(now + idx * 0.06 + 0.12);
+          });
+        } else if (type === 'chime') {
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+            gain.gain.setValueAtTime(0.22, now + idx * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.08 + 0.28);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.08);
+            osc.stop(now + idx * 0.08 + 0.3);
+          });
+        } else if (type === 'boop') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(290, now);
+          osc.frequency.linearRampToValueAtTime(220, now + 0.15);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } else if (type === 'fanfare') {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+          const times = [0, 0.12, 0.24, 0.36, 0.52, 0.64];
+          notes.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + times[i]);
+            gain.gain.setValueAtTime(0.22, now + times[i]);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + times[i] + 0.28);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + times[i]);
+            osc.stop(now + times[i] + 0.3);
+          });
+        }
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const tr = t();
+      document.querySelectorAll('.sound-icon-sync').forEach((el) => {
+        if (el.tagName === 'IMG') {
+          el.src = openmojiUrl(state.soundEnabled ? '1F50A' : '1F507');
+        }
+      });
+      document.querySelectorAll('.sound-status-sync').forEach((el) => {
+        el.textContent = state.soundEnabled ? tr.soundOn : tr.soundOff;
+      });
+      if (state.soundEnabled) {
+        playSound('pop');
+      }
+    }
+
+    /* =========================================================================
+       6. DYNAMIC TEN-FRAMES (ALWAYS ON: 2x5 FOR 10, DOUBLE FRAME FOR 11-20)
+       ========================================================================= */
+    function buildDynamicTenFramesHTML(filledCount, goal, mode = 'card', secondColor = null, firstCount = null) {
+      const primaryColor = getCardColor(firstCount !== null ? firstCount : filledCount).dot;
+      const isModal = mode === 'modal';
+      const isCeleb = mode === 'celebration';
+      const isCard = mode === 'card';
+
+      const cellClass = isModal
+        ? 'aspect-square rounded-lg sm:rounded-xl flex items-center justify-center border-2 transition-all'
+        : isCeleb
+          ? 'aspect-square rounded-lg flex items-center justify-center border-2'
+          : (goal > 10 ? 'w-3.5 h-3.5 rounded flex items-center justify-center border' : 'w-4 h-4 rounded flex items-center justify-center border');
+
+      const dotClass = isModal
+        ? 'w-6 h-6 sm:w-7 sm:h-7 rounded-full shadow-sm'
+        : isCeleb
+          ? 'w-5 h-5 sm:w-6 sm:h-6 rounded-full shadow-sm'
+          : (goal > 10 ? 'w-2 h-2 rounded-full' : 'w-2.5 h-2.5 rounded-full');
+
+      const renderFrame = (startIdx, count) => {
+        let cells = '';
+        for (let i = startIdx; i < startIdx + count; i++) {
+          if (i < filledCount) {
+            const dotColor = (secondColor && firstCount !== null && i >= firstCount) ? secondColor : primaryColor;
+            cells += `
+              <div class="${cellClass} bg-white border-slate-300 shadow-inner">
+                <div class="${dotClass}" style="background-color: ${dotColor};"></div>
+              </div>
+            `;
+          } else {
+            const emptyNum = i - filledCount + 1;
+            cells += `
+              <div ${isModal ? `id="empty-slot-${emptyNum}"` : ''} class="${cellClass} bg-white/70 border-dashed border-slate-300 text-slate-600 font-bold ${isModal ? 'text-base sm:text-lg' : 'text-[8px]'}">
+                ${isModal ? `<span id="empty-num-${emptyNum}" class="opacity-0 transition-opacity">${emptyNum}</span>` : ''}
+              </div>
+            `;
+          }
+        }
+        return `
+          <div class="grid grid-cols-5 ${isCard ? 'gap-0.5' : 'gap-1.5'} w-full ${isCard ? 'justify-items-center' : ''}">
+            ${cells}
+          </div>
+        `;
+      };
+
+      if (goal <= 10) {
+        return renderFrame(0, 10);
+      } else {
+        const extra = goal - 10;
+        return `
+          <div class="flex flex-col ${isCard ? 'gap-1' : 'gap-2'} w-full">
+            <div class="${isCard ? '' : 'bg-white/60 p-1.5 rounded-xl border border-sky-200'}">
+              ${renderFrame(0, 10)}
+            </div>
+            <div class="${isCard ? 'pt-0.5 border-t border-slate-200' : 'bg-white/60 p-1.5 rounded-xl border border-sky-200'}">
+              ${renderFrame(10, extra)}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function launchConfetti() {
+      const colors = ['#f43f5e', '#fbbf24', '#34d399', '#38bdf8', '#a855f7', '#fb7185'];
+      for (let i = 0; i < 36; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = '50%';
+        piece.style.top = '45%';
+        piece.style.backgroundColor = colors[i % colors.length];
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 90 + Math.random() * 230;
+        piece.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+        piece.style.setProperty('--ty', `${Math.sin(angle) * dist - 40}px`);
+        piece.style.setProperty('--rot', `${Math.random() * 720 - 360}deg`);
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 1650);
+      }
+    }
+
+    /* =========================================================================
+       7. START SCREEN, GOAL PICKER & HOW TO PLAY NAVIGATION
+       ========================================================================= */
+    function renderGoalTiles() {
+      const grid = document.getElementById('goal-tiles-grid');
+      grid.innerHTML = '';
+      for (let g = 10; g <= 20; g++) {
+        const isSelected = state.selectedGoalDraft === g;
+        const btn = document.createElement('button');
+        btn.className = `btn-chunky py-3 rounded-2xl font-bold text-xl sm:text-2xl border-2 border-b-4 transition-all ${
+          isSelected
+            ? 'bg-amber-300 text-amber-950 border-amber-500 ring-4 ring-amber-200 scale-105 shadow-md'
+            : 'bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200'
+        }`;
+        btn.textContent = g;
+        btn.onclick = () => {
+          playSound('pop');
+          state.selectedGoalDraft = g;
+          renderGoalTiles();
+        };
+        grid.appendChild(btn);
+      }
+    }
+
+    function openGoalModal() {
+      playSound('pop');
+      state.selectedGoalDraft = state.goal;
+      renderGoalTiles();
+      document.getElementById('goal-modal').classList.remove('hidden');
+    }
+
+    function closeGoalModal() {
+      playSound('pop');
+      document.getElementById('goal-modal').classList.add('hidden');
+    }
+
+    function openGoalFromVictory() {
+      document.getElementById('victory-modal').classList.add('hidden');
+      openGoalModal();
+    }
+
+    function confirmGoalAndPlay() {
+      playSound('chime');
+      state.goal = state.selectedGoalDraft;
+      document.getElementById('goal-modal').classList.add('hidden');
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+      state.screen = 'GAME';
+      startNewGame();
+    }
+
+    function openHowToPlayModal() {
+      playSound('pop');
+      document.getElementById('howto-modal').classList.remove('hidden');
+    }
+
+    function closeHowToPlayModal() {
+      playSound('pop');
+      document.getElementById('howto-modal').classList.add('hidden');
+    }
+
+    function goHome() {
+      cancelPendingWork();
+      playSound('pop');
+      document.getElementById('math-modal').classList.add('hidden');
+      document.getElementById('celebration-overlay').classList.add('hidden');
+      document.getElementById('victory-modal').classList.add('hidden');
+      document.getElementById('goal-modal').classList.add('hidden');
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('start-screen').classList.remove('hidden');
+      state.screen = 'START';
+    }
+
+    /* =========================================================================
+       8. BALANCED DECK GENERATOR (Dynamic Goal 10-20) & CLEAN RESET
+       ========================================================================= */
+    function createBalancedDeck(goal) {
+      const pairTypes = [];
+      for (let a = 1; a <= Math.floor(goal / 2); a++) {
+        pairTypes.push([a, goal - a]);
+      }
+
+      // 10 guaranteed matching pairs (20 cards) so matches are plentiful
+      const deckPairs = 10;
+      const chosenPairs = [];
+      const shuffledTypes = [...pairTypes].sort(() => Math.random() - 0.5);
+      for (let i = 0; i < deckPairs; i++) {
+        chosenPairs.push(shuffledTypes[i % shuffledTypes.length]);
+      }
+
+      const deck = [];
+      let nextId = 1;
+      chosenPairs.forEach(([a, b]) => {
+        deck.push({ id: nextId++, value: a });
+        deck.push({ id: nextId++, value: b });
+      });
+
+      // Fisher-Yates shuffle
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return { deck, totalPairs: 5 };
+    }
+
+    function sortHand(hand) {
+      hand.sort((a, b) => a.value - b.value);
+    }
+
+    function startNewGame() {
+      cancelPendingWork();
+
+      document.getElementById('math-modal').classList.add('hidden');
+      document.getElementById('celebration-overlay').classList.add('hidden');
+      document.getElementById('victory-modal').classList.add('hidden');
+
+      const { deck, totalPairs } = createBalancedDeck(state.goal);
+      state.totalPairs = totalPairs;
+      state.playerHand = deck.splice(0, 5);
+      state.ollieHand = deck.splice(0, 6);
+      state.pond = deck;
+      state.pairsFound = [];
+      state.phase = 'PICK_CARD';
+      state.selectedCard = null;
+      state.targetPartner = null;
+      state.lastWrongGuess = null;
+      state.ollieMood = 'happy';
+
+      sortHand(state.playerHand);
+
+      setOllieSpeech('welcome', { goal: state.goal }, 'happy');
+      renderAll();
+    }
+
+    /* =========================================================================
+       9. COOPERATIVE GAMEPLAY LOOP (1 PLAYER + OLLIE AS HELPER ONLY)
+       ========================================================================= */
+    function onPlayerCardClick(cardId) {
+      if (state.phase !== 'PICK_CARD') return;
+      const card = state.playerHand.find((c) => c.id === cardId);
+      if (!card) return;
+
+      playSound('pop');
+      state.selectedCard = card;
+      state.targetPartner = null;
+      state.lastWrongGuess = null;
+      state.phase = 'SOLVE_GOAL';
+      openMathModal(card.value);
+    }
+
+    function openMathModal(val) {
+      const tr = t();
+      const modal = document.getElementById('math-modal');
+      document.getElementById('math-modal-title').textContent =
+        tr.mathQuestion(val, state.goal);
+
+      document.getElementById('modal-ten-frame-container').innerHTML =
+        buildDynamicTenFramesHTML(val, state.goal, 'modal');
+
+      const feedback = document.getElementById('math-feedback');
+      feedback.classList.add('hidden');
+      feedback.textContent = '';
+
+      const pad = document.getElementById('math-number-pad');
+      pad.innerHTML = '';
+      const maxBtn = state.goal - 1;
+      pad.className = maxBtn <= 9
+        ? 'grid grid-cols-5 sm:grid-cols-9 gap-2'
+        : 'grid grid-cols-5 sm:grid-cols-7 gap-1.5 sm:gap-2';
+
+      for (let n = 1; n <= maxBtn; n++) {
+        const c = getCardColor(n);
+        const btn = document.createElement('button');
+        btn.className = `btn-chunky ${c.bg} hover:brightness-95 ${c.text} border-2 ${c.border} border-b-4 rounded-2xl py-2 sm:py-2.5 text-lg sm:text-xl font-bold shadow-sm`;
+        btn.textContent = n;
+        btn.onclick = () => handleMathAnswer(n);
+        pad.appendChild(btn);
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeMathModal() {
+      if (state.phase !== 'SOLVE_GOAL') return;
+      state.selectedCard = null;
+      state.lastWrongGuess = null;
+      state.hintRunning = false;
+      state.phase = 'PICK_CARD';
+      document.getElementById('math-modal').classList.add('hidden');
+      renderAll();
+    }
+
+    function runEmptySpacesHint() {
+      if (state.hintRunning || !state.selectedCard || state.phase !== 'SOLVE_GOAL') return;
+      state.hintRunning = true;
+      const needed = state.goal - state.selectedCard.value;
+
+      for (let i = 1; i <= needed; i++) {
+        const slot = document.getElementById(`empty-slot-${i}`);
+        const num = document.getElementById(`empty-num-${i}`);
+        if (slot) slot.classList.remove('hint-highlighted');
+        if (num) num.classList.add('opacity-0');
+      }
+
+      setOllieSpeech('countHint', {}, 'thinking');
+
+      const stepMs = needed > 10 ? 450 : 520;
+      for (let i = 1; i <= needed; i++) {
+        scheduleTimer(() => {
+          if (!state.hintRunning || state.phase !== 'SOLVE_GOAL') return;
+          const slot = document.getElementById(`empty-slot-${i}`);
+          const num = document.getElementById(`empty-num-${i}`);
+          if (slot && num) {
+            slot.classList.add('hint-highlighted');
+            num.classList.remove('opacity-0');
+            playSound('pop');
+          }
+          if (i === needed) {
+            state.hintRunning = false;
+          }
+        }, (i - 1) * stepMs);
+      }
+    }
+
+    function handleMathAnswer(guess) {
+      if (state.phase !== 'SOLVE_GOAL' || !state.selectedCard) return;
+      const tr = t();
+      const picked = state.selectedCard.value;
+      const sum = picked + guess;
+      const feedback = document.getElementById('math-feedback');
+
+      if (sum !== state.goal) {
+        playSound('boop');
+        state.lastWrongGuess = guess;
+        feedback.textContent = tr.wrongAnswer(picked, guess, sum);
+        feedback.classList.remove('hidden');
+        setOllieSpeech('almostHint', {}, 'thinking');
+        return;
+      }
+
+      playSound('pop');
+      state.hintRunning = false;
+      state.lastWrongGuess = null;
+      state.targetPartner = guess;
+      document.getElementById('math-modal').classList.add('hidden');
+
+      // 1. Check if matching card is already in player's own hand
+      const partnerIndex = state.playerHand.findIndex(
+        (c) => c.value === guess && c.id !== state.selectedCard.id
+      );
+
+      if (partnerIndex !== -1) {
+        const partnerCard = state.playerHand[partnerIndex];
+        completePair(
+          state.selectedCard,
+          partnerCard,
+          'ownHandMatch',
+          { picked, guess, goal: state.goal }
+        );
+        return;
+      }
+
+      // 2. Check if Ollie has the matching card in his helper hand
+      const ollieIndex = state.ollieHand.findIndex((c) => c.value === guess);
+      if (ollieIndex !== -1) {
+        const [ollieCard] = state.ollieHand.splice(ollieIndex, 1);
+        completePair(
+          state.selectedCard,
+          ollieCard,
+          'ollieHandMatch',
+          { picked, guess, goal: state.goal }
+        );
+        return;
+      }
+
+      // 3. Otherwise, Go Fish from the Pond
+      state.phase = 'GO_FISH';
+      setOllieSpeech('goFishPrompt', { guess }, 'happy');
+      renderAll();
+    }
+
+    function handlePondClick() {
+      if (state.phase !== 'GO_FISH' || !state.selectedCard) return;
+      if (state.pond.length === 0) {
+        state.phase = 'PICK_CARD';
+        state.selectedCard = null;
+        state.targetPartner = null;
+        setOllieSpeech('pondEmpty', { goal: state.goal }, 'happy');
+        renderAll();
+        return;
+      }
+
+      playSound('splash');
+      const drawnCard = state.pond.pop();
+      const needed = state.targetPartner;
+
+      if (drawnCard.value === needed) {
+        const picked = state.selectedCard.value;
+        completePair(
+          state.selectedCard,
+          drawnCard,
+          'pondSplashMatch',
+          { picked, needed, goal: state.goal }
+        );
+      } else {
+        state.playerHand.push(drawnCard);
+        sortHand(state.playerHand);
+        state.selectedCard = null;
+        state.targetPartner = null;
+        state.phase = 'PICK_CARD';
+
+        setOllieSpeech('pondSplashMiss', { drawn: drawnCard.value }, 'surprised');
+        renderAll();
+      }
+    }
+
+    function completePair(cardA, cardB, speechKey, speechParams) {
+      const tr = t();
+      state.phase = 'CELEBRATING';
+
+      state.playerHand = state.playerHand.filter(
+        (c) => c.id !== cardA.id && c.id !== cardB.id
+      );
+      state.pairsFound.push([cardA.value, cardB.value]);
+      state.selectedCard = null;
+      state.targetPartner = null;
+
+      setOllieSpeech(speechKey, speechParams, 'celebrating');
+      renderAll();
+
+      const overlay = document.getElementById('celebration-overlay');
+      document.getElementById('celebration-subtitle').textContent = tr.youMadeGoal(state.goal);
+      document.getElementById('celebration-equation').textContent = `${cardA.value} + ${cardB.value} = ${state.goal}!`;
+
+      const colorA = getCardColor(cardA.value).dot;
+      let colorB = getCardColor(cardB.value).dot;
+      if (colorA === colorB) colorB = '#f59e0b';
+
+      document.getElementById('celebration-ten-frame-container').innerHTML =
+        buildDynamicTenFramesHTML(state.goal, state.goal, 'celebration', colorB, cardA.value);
+
+      overlay.classList.remove('hidden');
+
+      playSound('chime');
+      launchConfetti();
+
+      scheduleTimer(() => {
+        overlay.classList.add('hidden');
+
+        if (state.pairsFound.length >= state.totalPairs || (state.playerHand.length === 0 && state.pond.length === 0 && state.ollieHand.length === 0)) {
+          showVictoryScreen();
+          return;
+        }
+
+        if (state.playerHand.length === 0) {
+          let dealt = 0;
+          while (dealt < 3 && state.pond.length > 0) {
+            state.playerHand.push(state.pond.pop());
+            dealt++;
+          }
+          while (dealt < 3 && state.ollieHand.length > 0) {
+            state.playerHand.push(state.ollieHand.pop());
+            dealt++;
+          }
+          sortHand(state.playerHand);
+          playSound('splash');
+          setOllieSpeech('freshCards', { goal: state.goal }, 'happy');
+        } else {
+          setOllieSpeech('nextTurn', { goal: state.goal }, 'happy');
+        }
+
+        state.phase = 'PICK_CARD';
+        renderAll();
+      }, 2000);
+    }
+
+    function showVictoryScreen() {
+      const tr = t();
+      state.phase = 'VICTORY';
+      state.ollieMood = 'celebrating';
+      renderAll();
+
+      document.getElementById('victory-title').textContent = tr.victoryTitle(state.pairsFound.length);
+      document.getElementById('victory-subtitle').textContent = tr.victorySubtitle(state.goal);
+
+      const grid = document.getElementById('victory-pairs-grid');
+      grid.innerHTML = '';
+      state.pairsFound.forEach(([a, b]) => {
+        const badge = document.createElement('div');
+        badge.className = 'bg-sky-50 border-2 border-sky-200 rounded-xl py-2 px-1.5 font-bold text-sky-900 text-xs sm:text-sm shadow-sm';
+        badge.textContent = `${a} + ${b} = ${state.goal}`;
+        grid.appendChild(badge);
+      });
+
+      document.getElementById('victory-modal').classList.remove('hidden');
+      playSound('fanfare');
+      launchConfetti();
+    }
+
+    /* =========================================================================
+       10. UI RENDERING
+       ========================================================================= */
+    function refreshOllieSpeechText() {
+      const tr = t();
+      const fn = tr.speech[state.ollieSpeechKey];
+      if (fn) {
+        document.getElementById('ollie-speech').textContent = fn(state.ollieSpeechParams || {});
+      }
+    }
+
+    function setOllieSpeech(key, params = {}, mood = 'happy') {
+      state.ollieSpeechKey = key;
+      state.ollieSpeechParams = params;
+      refreshOllieSpeechText();
+      state.ollieMood = mood;
+      updateOllieMood(mood);
+    }
+
+    function renderAll() {
+      const tr = t();
+      updateOllieMood(state.ollieMood);
+      document.getElementById('goal-badge-num').textContent = state.goal;
+      document.getElementById('pairs-count').textContent = state.pairsFound.length;
+      document.getElementById('total-pairs-count').textContent = state.totalPairs;
+
+      // 5-Star Match Progress Tracker (OpenMoji Stars)
+      const starsRow = document.getElementById('match-stars-row');
+      starsRow.innerHTML = '';
+      for (let i = 0; i < state.totalPairs; i++) {
+        const earned = i < state.pairsFound.length;
+        const wrapper = document.createElement('span');
+        wrapper.className = earned
+          ? 'inline-flex items-center scale-110 transition-transform drop-shadow-sm'
+          : 'inline-flex items-center opacity-35 grayscale';
+        wrapper.innerHTML = openmojiImg('2B50', earned ? 'Earned Star' : 'Empty Star', 'w-5 h-5 sm:w-6 sm:h-6');
+        starsRow.appendChild(wrapper);
+      }
+
+      // Ollie's Helper Hand Visual (Fanned Face-Down Cards)
+      document.getElementById('ollie-cards-count').textContent = state.ollieHand.length;
+      const ollieHandEl = document.getElementById('ollie-hand-visual');
+      ollieHandEl.innerHTML = '';
+      if (state.ollieHand.length === 0) {
+        ollieHandEl.innerHTML = `<span class="text-xs text-sky-100/80 font-semibold italic">${tr.ollieAllHandedOut}</span>`;
+      } else {
+        state.ollieHand.forEach((_, idx) => {
+          const cardBack = document.createElement('div');
+          const rot = (idx - (state.ollieHand.length - 1) / 2) * 5;
+          cardBack.style.transform = `rotate(${rot}deg)`;
+          cardBack.className = 'w-7 h-10 sm:w-8 sm:h-11 rounded-lg bg-gradient-to-br from-indigo-400 to-blue-700 border-2 border-white shadow-md flex items-center justify-center select-none transition-transform p-0.5';
+          cardBack.innerHTML = openmojiImg('2B50', 'Helper Card', 'w-4 h-4');
+          ollieHandEl.appendChild(cardBack);
+        });
+      }
+
+      // Go Fish Pond
+      const pondEl = document.getElementById('fish-pond');
+      const pondHint = document.getElementById('pond-tap-hint');
+      document.getElementById('pond-count').textContent = tr.pondCount(state.pond.length);
+
+      if (state.phase === 'GO_FISH') {
+        pondEl.classList.add('pond-active');
+        pondHint.classList.remove('hidden');
+      } else {
+        pondEl.classList.remove('pond-active');
+        pondHint.classList.add('hidden');
+      }
+
+      // Hand Header Prompt
+      const promptBadge = document.getElementById('hand-prompt-badge');
+      if (state.phase === 'GO_FISH') {
+        promptBadge.textContent = tr.promptGoFish(state.targetPartner);
+      } else if (state.phase === 'PICK_CARD') {
+        promptBadge.textContent = tr.promptPickCard(state.goal);
+      } else {
+        promptBadge.textContent = tr.promptAwesome;
+      }
+      document.getElementById('hand-count-label').textContent = tr.handCount(state.playerHand.length);
+
+      // Player Hand Cards (Ten-Frames ALWAYS ON)
+      const handEl = document.getElementById('player-hand');
+      handEl.innerHTML = '';
+      const canPlay = state.phase === 'PICK_CARD';
+
+      state.playerHand.forEach((card) => {
+        const c = getCardColor(card.value);
+        const isSelected = state.selectedCard && state.selectedCard.id === card.id;
+
+        const cardBtn = document.createElement('button');
+        cardBtn.className = `game-card ${canPlay ? 'playable cursor-pointer' : 'cursor-default'} ${
+          isSelected ? 'ring-4 ring-yellow-300 -translate-y-2' : ''
+        } shrink-0 w-28 sm:w-32 bg-white rounded-2xl border-4 ${c.border} shadow-lg p-2 flex flex-col items-center justify-between focus:outline-none`;
+        cardBtn.onclick = () => onPlayerCardClick(card.id);
+
+        cardBtn.innerHTML = `
+          <div class="w-full flex items-center justify-center px-1">
+            <span class="text-3xl sm:text-4xl font-bold ${c.text} leading-none">${card.value}</span>
+          </div>
+          <div class="mt-1.5 ${c.bg} p-1.5 rounded-xl border ${c.border} w-full">
+            ${buildDynamicTenFramesHTML(card.value, state.goal, 'card')}
+          </div>
+        `;
+        handEl.appendChild(cardBtn);
+      });
+    }
+  </script>
+</body>
+</html>
